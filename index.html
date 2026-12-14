@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone cymatics lab</title>
+<meta name="claude:search" content="A cymatics lab that turns sound into Chladni sand patterns and laser-mirror traces. Mix up to four tones or listen through the microphone, and the page measures the spectrum and draws the resulting plate pattern, an XY laser trace of the real waveform, a camera long-exposure of a laser spot, and the phone's motion sensor. Dark steel plate with sand-coloured particles and a red laser line, plus a sensor feasibility chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e10);--ink:light-dark(#141519,#ecebe6);--mute:light-dark(#5b5e66,#9c9ea5);--line:light-dark(#e1dfda,#26282d);--panel:light-dark(#f3f2ef,#16181b);--plate:#17191d;--sand:#ecdcb6;--laser:#ff3b2f;--acc:light-dark(#d42a1f,#ff4a3d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.4vw,46px);font-weight:700}
+h2{font-size:clamp(28px,3.4vw,40px);font-weight:700}
+h3{font-size:19px;font-weight:700;margin-bottom:6px}
+.band{padding-block:clamp(22px,3.5vw,52px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+header p{color:var(--mute);margin:10px 0 0;max-width:64ch}
+.lab{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);margin-top:22px}
+@media(min-width:880px){.lab{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.view{top:12px}.ctl{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 16px 4px}}
+@media(max-width:879px){.view{box-shadow:0 10px 14px -12px #0006}.stage{width:min(100%,44vh)}#spec{height:48px;margin-top:6px}.peaks{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin-top:6px}.peaks span{flex:none}}
+.view{position:sticky;top:0;z-index:5;align-self:start;background:var(--bg);padding-block:8px}
+.stage{position:relative;background:var(--plate);border-radius:12px;overflow:hidden;aspect-ratio:1;width:min(100%,calc(100vh - 200px));margin-inline:auto;box-shadow:0 18px 40px -24px #000}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;left:12px;top:12px;right:12px;font-size:13px;color:#d9d6cd;background:#0009;padding:6px 10px;border-radius:8px;width:fit-content}
+.tag b{color:var(--laser)}
+#spec{display:block;width:100%;height:70px;margin-top:8px;background:var(--plate);border-radius:10px}
+.peaks{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;min-height:34px}
+.peaks span{font-size:13px;background:var(--panel);padding:6px 10px;border-radius:20px}
+.peaks span b{color:var(--acc)}
+.ctl{display:grid;gap:18px;align-content:start}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button,.file{font:600 15px Inter,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--acc);color:#fff;border-color:var(--acc);font-size:16px;padding:0 22px}
+button:focus-visible,input:focus-visible,.file:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+label.k{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
+.tone{display:grid;grid-template-columns:44px minmax(0,1fr) 92px;gap:8px;align-items:center;margin-bottom:8px}
+.tone input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc);justify-self:center}
+.tone .g{grid-column:2/4}
+input[type=number]{font:16px Inter,system-ui,sans-serif;width:100%;min-height:44px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.status{font-size:14px;background:var(--panel);border-radius:10px;padding:10px 12px;color:var(--ink)}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file{position:relative}
+audio{width:100%;margin-top:8px}
+.note{font-size:13px;color:var(--mute)}
+.dark{background:var(--plate);color:#ecebe6}
+.dark p,.dark li{color:#c9c7c0}
+.bars{margin-top:26px;display:grid;gap:16px}
+.bar .lbl{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:15px}
+.bar .lbl b{font-family:"Space Grotesk",sans-serif;font-size:17px;color:#fff}
+.track{position:relative;height:16px;background:#26292e;border-radius:8px;margin-top:6px;overflow:hidden}
+.track i{position:absolute;inset:0 auto 0 0;background:var(--sand);border-radius:8px}
+.track u{position:absolute;top:0;bottom:0;background:#ff3b2f55;border-left:2px solid var(--laser);border-right:2px solid var(--laser)}
+.axis{display:flex;justify-content:space-between;font-size:13px;color:#8d8f95;margin-top:4px}
+.cols{display:grid;gap:26px;grid-template-columns:minmax(0,1fr);margin-top:30px}
+@media(min-width:780px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cols p{margin:0}
+.verdict{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:20px;margin-bottom:8px;background:var(--sand);color:#17191d}
+.verdict.r{background:var(--laser);color:#fff}
+ol{padding-left:1.2em;margin:10px 0 0}
+li{margin-bottom:8px}
+.rigs{display:grid;gap:30px;grid-template-columns:minmax(0,1fr);margin-top:22px}
+@media(min-width:780px){.rigs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rigs p,.rigs li{color:var(--mute)}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0"><div class="wrap">
+<h1>Phone cymatics lab</h1>
+<p>Play overlapping tones or listen through the microphone. The page measures the real spectrum and waveform, then shows them as a sand plate, a laser-mirror trace, a camera long exposure, or raw motion-sensor data.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap lab">
+<section class="view">
+<div class="stage" id="stage"><canvas id="cv"></canvas><div class="tag" id="tag"></div></div>
+<canvas id="spec" aria-label="Live spectrum, 30 Hz to 5 kHz"></canvas>
+<div class="peaks" id="peaks"><span>Press Start sound to measure the spectrum</span></div>
+</section>
+
+<section class="ctl">
+<div>
+<label class="k">View</label>
+<div class="seg" id="views">
+<button data-v="plate" aria-pressed="true">Sand plate</button>
+<button data-v="laser" aria-pressed="false">Laser mirror</button>
+<button data-v="cam" aria-pressed="false">Camera trace</button>
+<button data-v="motion" aria-pressed="false">Motion sensor</button>
+</div>
+</div>
+
+<div>
+<label class="k">Sound source</label>
+<div class="seg" id="srcs">
+<button data-s="mix" aria-pressed="true">Tone mixer</button>
+<button data-s="mic" aria-pressed="false">Microphone</button>
+<label class="file" id="fileBtn">Audio file<input type="file" id="afile" accept="audio/*"></label>
+</div>
+<audio id="aud" controls hidden></audio>
+</div>
+
+<div class="row"><button class="go" id="go">Start sound</button><span class="note" id="srcNote">Tones play through the speaker.</span></div>
+
+<div id="tonesBox">
+<label class="k">Tones (Hz, loudness)</label>
+<div id="tones"></div>
+<div class="seg" id="presets"></div>
+</div>
+
+<div id="plateBox">
+<label class="k" for="kq">Plate stiffness: <span id="kv"></span> Hz per mode step</label>
+<input type="range" id="kq" min="4" max="80" step="1">
+<label class="k" for="shake">Shake strength</label>
+<input type="range" id="shake" min="0.2" max="3" step="0.1" value="1">
+<div class="row" style="margin-top:6px"><button id="resand">Re-scatter sand</button><button id="fieldT" aria-pressed="false">Show wave field</button></div>
+</div>
+
+<div id="laserBox" hidden>
+<label class="k" for="pers">Trace persistence</label>
+<input type="range" id="pers" min="0.02" max="0.5" step="0.01" value="0.12">
+<label class="k" for="tau">Mirror axis offset: <span id="tauv">auto (quarter cycle)</span></label>
+<input type="range" id="tau" min="0" max="5" step="0.05" value="0">
+<p class="note">A laser on a membrane mirror draws the surface's tilt. Here the X axis is the measured waveform and Y is the same waveform a little later, which draws a circle for one pure tone and rosettes for mixtures.</p>
+</div>
+
+<div id="camBox" hidden>
+<div class="row"><button id="camGo">Start camera</button><label class="file">Load laser video<input type="file" id="vfile" accept="video/*"></label><button id="camClr">Clear exposure</button></div>
+<label class="k" for="thr" style="margin-top:10px">Red spot threshold</label>
+<input type="range" id="thr" min="10" max="200" step="1" value="70">
+<label class="k" for="expo">Exposure length</label>
+<input type="range" id="expo" min="0.80" max="0.999" step="0.001" value="0.97">
+<p class="note">Point the camera at the laser dot on a wall. Each frame's red pixels add into a long exposure, so the shape the dot sweeps out is captured even though the camera is far slower than the vibration.</p>
+</div>
+
+<div id="motionBox" hidden>
+<button id="motGo">Enable motion sensor</button>
+<p class="note">Lay the phone on the plate or speaker. The page reports the true event rate; anything above half that rate cannot be seen and folds back as false low frequencies.</p>
+</div>
+
+<div class="status" id="status" role="status">Ready. Start with the tone mixer; the microphone, camera and motion sensor ask for permission when you pick them.</div>
+</section>
+</div></main>
+
+<section class="band dark"><div class="wrap">
+<h2>Only the microphone is fast enough to hear a plate vibrate</h2>
+<p style="max-width:68ch;margin-top:12px">Plates and membranes used for cymatics ring at roughly 50 Hz to 5 kHz. A sensor has to sample at more than twice a tone's frequency to record it. Bars show samples per second on a log scale; the red band is the cymatics range.</p>
+<div class="bars" id="bars"></div>
+<div class="axis"><span>1</span><span>10</span><span>100</span><span>1k</span><span>10k</span><span>100k per second</span></div>
+<div class="cols">
+<div><span class="verdict r">Real capture</span><h3>Microphone waveform</h3><p>48,000 samples a second records the actual vibration in full. Frequencies, loudness, beating and the waveform shape are all measured, not assumed. The Laser mirror view draws this signal directly.</p></div>
+<div><span class="verdict r">Real capture, integrated</span><h3>Camera on a laser spot</h3><p>At 30 to 60 frames a second the camera cannot follow each wiggle, but every frame is a short exposure, so it records the figure the dot sweeps out. That is the same thing your eye sees on the wall.</p></div>
+<div><span class="verdict">Rebuilt from measurements</span><h3>Sand plate pattern</h3><p>One microphone hears one point, not the whole plate, so the spatial pattern is computed: each measured frequency is matched to a square-plate mode and the sand drifts to where the plate is still. The stiffness slider stands in for your plate's size and thickness.</p></div>
+</div>
+<p class="note" style="margin-top:24px;color:#8d8f95">Browser motion events arrive at about 60 per second on iOS and Chrome, which caps web sensors at that rate (<a style="color:#c9c7c0" href="https://chromium.googlesource.com/chromium/src.git/+show/HEAD/services/device/generic_sensor/README.md">Chromium sensor notes</a>, <a style="color:#c9c7c0" href="https://developer.apple.com/forums/thread/813136">Apple developer forums</a>). Native apps can read faster, a few hundred per second on many phones, which is still below most plate tones.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Three rigs to try</h2>
+<div class="rigs">
+<div><h3>Sand plate and microphone</h3><ol><li>Mount a thin metal or acrylic plate on a speaker driver and sprinkle fine sand or salt.</li><li>Play tones from this page into the speaker, or a separate tone source.</li><li>Switch to Microphone with the phone near the plate, then tune Plate stiffness until the on-screen sand matches the real one. After that, new tone mixes predict the real pattern.</li></ol></div>
+<div><h3>Laser on a membrane mirror</h3><ol><li>Stretch a balloon over a bowl or tube in front of a speaker and glue a small mirror off-centre.</li><li>Bounce a low-power laser pointer off the mirror onto a wall. Never aim it at eyes or look into the beam.</li><li>Open Camera trace, aim at the wall, and lower the threshold until only the dot shows. Compare with the Laser mirror view of the microphone signal.</li></ol></div>
+<div><h3>Phone on the plate</h3><ol><li>Lay the phone flat on the plate or speaker cabinet.</li><li>Open Motion sensor and play a tone below 25 Hz to see the plate's real motion.</li><li>Raise the tone and watch the trace turn into aliased noise; this is the sampling limit in action.</li></ol></div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap" id="foot">The microphone, camera and motion sensor each ask for permission the first time you pick them. On iPhone, motion needs an extra tap to allow, and playing tones while the microphone listens can make the speaker quieter. Inside an embedded preview, such as Claude's, those sensors are blocked; open <a href="https://coalescentdivide.github.io/Digital-Cymatics-Lab-/">the standalone lab</a> to use them.</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const PRE=[
+ {n:'Fifth',t:[220,330]},{n:'Octave',t:[220,440]},{n:'Major triad',t:[261.63,329.63,392]},
+ {n:'Tritone',t:[300,424.26]},{n:'Beating',t:[440,443]},{n:'Cluster',t:[523,587,659,698]}];
+const st={view:'plate',src:'mix',K:18,shake:1,field:false,pers:.12,tauMs:0,thr:70,expo:.97,
+ tones:[{on:true,f:220,g:.7},{on:true,f:330,g:.6},{on:false,f:440,g:.5},{on:false,f:523,g:.4}]};
+try{const s=JSON.parse(localStorage.getItem('cymlab')||'null');if(s&&Array.isArray(s.tones)&&s.tones.length===4){st.tones=s.tones;st.K=+s.K||18}}catch(e){}
+const save=()=>{try{localStorage.setItem('cymlab',JSON.stringify({tones:st.tones,K:st.K}))}catch(e){}};
+const status=t=>{$('#status').textContent=t};
+let framed=true;try{framed=window.self!==window.top}catch(e){}
+
+/* ---------- canvases ---------- */
+const cv=$('#cv'),cx=cv.getContext('2d'),sp=$('#spec'),sx=sp.getContext('2d');
+let W=600,dpr=1;
+function fit(){dpr=Math.min(2,window.devicePixelRatio||1);const r=cv.getBoundingClientRect();W=Math.max(200,Math.round(r.width*dpr));cv.width=W;cv.height=W;sp.width=Math.round(sp.clientWidth*dpr);sp.height=Math.round(sp.clientHeight*dpr);cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)}
+const roStage=new ResizeObserver(fit);roStage.observe($('#stage'));
+
+/* ---------- audio ---------- */
+let ac=null,an,mix,out,oscs=[],micNode=null,fileNode=null,fbuf,tbuf,running=false;
+const aud=$('#aud');
+function ensureAC(){
+ if(ac)return;
+ ac=new (window.AudioContext||window.webkitAudioContext)();
+ an=ac.createAnalyser();an.fftSize=16384;an.smoothingTimeConstant=.5;an.minDecibels=-110;an.maxDecibels=0;
+ mix=ac.createGain();out=ac.createGain();out.gain.value=.6;
+ mix.connect(out);out.connect(ac.destination);
+ fbuf=new Float32Array(an.frequencyBinCount);tbuf=new Float32Array(an.fftSize);
+ oscs=st.tones.map(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=t.f;g.gain.value=0;o.connect(g);g.connect(mix);o.start();return{o,g}});
+ route();syncOscs();
+}
+function syncOscs(){if(!ac)return;const now=ac.currentTime;oscs.forEach((x,i)=>{const t=st.tones[i];x.o.frequency.setTargetAtTime(t.f,now,.02);x.g.gain.setTargetAtTime(running&&t.on&&st.src!=='file'?t.g*.22:0,now,.03)})}
+function route(){
+ if(!ac)return;
+ try{mix.disconnect(an)}catch(e){}
+ if(micNode)try{micNode.disconnect()}catch(e){}
+ if(fileNode)try{fileNode.disconnect()}catch(e){}
+ if(st.src==='mix')mix.connect(an);
+ if(st.src==='mic'&&micNode)micNode.connect(an);
+ if(st.src==='file'&&fileNode){fileNode.connect(an);fileNode.connect(out)}
+}
+async function startMic(){
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('NotSupported');
+  const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  micNode=ac.createMediaStreamSource(s);route();
+  status('Microphone live, with echo cancelling and noise suppression off so the raw signal comes through. Tones you enable still play from the speaker.');
+ }catch(e){status('The microphone was refused ('+(e.name||e.message)+'). '+(framed?'This embedded preview always blocks it; open the standalone lab to use it.':'Allow microphone access for this site in your browser settings, then try again.')+' Audio files still work.')}
+}
+$('#go').onclick=async()=>{
+ ensureAC();
+ if(running){running=false;syncOscs();aud.pause();$('#go').textContent='Start sound';status('Sound stopped. The last pattern stays on the plate.');return}
+ try{await ac.resume()}catch(e){}
+ running=true;$('#go').textContent='Stop sound';syncOscs();
+ if(st.src==='mic'&&!micNode)await startMic();
+ if(st.src==='file')aud.play().catch(()=>{});
+ if(st.src==='mix')status('Playing the tone mixer and analysing its output.');
+};
+$('#srcs').addEventListener('click',async e=>{
+ const b=e.target.closest('button');if(!b)return;
+ st.src=b.dataset.s;paintSeg();ensureAC();route();syncOscs();
+ $('#srcNote').textContent=st.src==='mic'?'Analysing the microphone; tones still play.':'Tones play through the speaker.';
+ if(st.src==='mic'&&running&&!micNode)await startMic();
+ if(st.src==='mix'&&running)status('Playing the tone mixer and analysing its output.');
+});
+$('#afile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ ensureAC();
+ aud.src=URL.createObjectURL(f);aud.hidden=false;
+ if(!fileNode)fileNode=ac.createMediaElementSource(aud);
+ st.src='file';paintSeg();route();syncOscs();
+ $('#srcNote').textContent='Analysing the audio file.';
+ status('Loaded '+f.name.slice(0,60)+'. Press play or Start sound.');
+ if(running)aud.play().catch(()=>{});
+};
+aud.onplay=()=>{if(ac)ac.resume();if(!running){running=true;$('#go').textContent='Stop sound';syncOscs()}};
+
+/* ---------- tone controls ---------- */
+function renderTones(){
+ $('#tones').innerHTML=st.tones.map((t,i)=>`<div class="tone"><input type="checkbox" id="on${i}" aria-label="Tone ${i+1} on" ${t.on?'checked':''}>
+ <input type="range" id="fr${i}" min="0" max="1000" aria-label="Tone ${i+1} frequency" value="${f2r(t.f)}">
+ <input type="number" id="fn${i}" min="20" max="5000" step="0.01" aria-label="Tone ${i+1} hertz" value="${+t.f.toFixed(2)}">
+ <span></span><input class="g" type="range" id="gn${i}" min="0" max="1" step="0.01" aria-label="Tone ${i+1} loudness" value="${t.g}"></div>`).join('');
+}
+const f2r=f=>Math.round(1000*Math.log(f/20)/Math.log(250)),r2f=r=>20*Math.pow(250,r/1000);
+$('#tones').addEventListener('input',e=>{
+ const id=e.target.id,i=+id.slice(-1),t=st.tones[i];if(!t)return;
+ if(id.startsWith('on'))t.on=e.target.checked;
+ if(id.startsWith('fr')){t.f=+r2f(+e.target.value).toFixed(2);$('#fn'+i).value=t.f}
+ if(id.startsWith('fn')){const v=+e.target.value;if(v>=20&&v<=5000){t.f=v;$('#fr'+i).value=f2r(v)}}
+ if(id.startsWith('gn'))t.g=+e.target.value;
+ syncOscs();save();
+});
+$('#presets').innerHTML=PRE.map((p,i)=>`<button data-p="${i}">${p.n}</button>`).join('');
+$('#presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const p=PRE[+b.dataset.p];
+ st.tones.forEach((t,i)=>{t.on=i<p.t.length;if(i<p.t.length){t.f=p.t[i];t.g=.7-i*.08}});renderTones();syncOscs();save();
+ if(!running)status('Preset '+p.n+' set. Press Start sound to hear and see it.')});
+
+/* ---------- view switching ---------- */
+const TAGS={plate:'<b>Rebuilt</b> sand pattern computed from the measured spectrum',laser:'<b>Real signal</b> XY trace of the waveform being measured',cam:'<b>Real capture</b> camera long exposure of a laser spot',motion:'<b>Real capture</b> motion sensor, limited to its own sample rate'};
+function paintSeg(){
+ document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));
+ document.querySelectorAll('#srcs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===st.src));
+ $('#fileBtn').style.cssText=st.src==='file'?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'';
+ $('#tag').innerHTML=TAGS[st.view];
+ $('#plateBox').hidden=st.view!=='plate';$('#laserBox').hidden=st.view!=='laser';$('#camBox').hidden=st.view!=='cam';$('#motionBox').hidden=st.view!=='motion';
+}
+$('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.view=b.dataset.v;paintSeg();cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)});
+
+/* ---------- spectrum + peaks ---------- */
+let peaks=[];
+function findPeaks(){
+ an.getFloatFrequencyData(fbuf);
+ const bw=ac.sampleRate/an.fftSize,lo=Math.max(2,Math.floor(30/bw)),hi=Math.min(fbuf.length-3,Math.floor(5000/bw)),c=[];
+ for(let i=lo;i<hi;i++){const v=fbuf[i];
+  if(v>-80&&v>fbuf[i-1]&&v>=fbuf[i+1]&&v>fbuf[i-2]&&v>=fbuf[i+2]){const a=fbuf[i-1],b=v,d=fbuf[i+1],den=a-2*b+d,p=den?.5*(a-d)/den:0;c.push({f:(i+p)*bw,db:b-.25*(a-d)*p})}}
+ c.sort((x,y)=>y.db-x.db);const sel=[];
+ for(const p of c){if(sel.length>=5)break;if(sel.length&&p.db<sel[0].db-36)break;if(sel.every(q=>Math.abs(q.f-p.f)>Math.max(5,q.f*.02)))sel.push(p)}
+ peaks=sel.sort((x,y)=>x.f-y.f);
+}
+function drawSpec(){
+ const w=sp.width,h=sp.height;sx.fillStyle='#17191d';sx.fillRect(0,0,w,h);
+ const lx=f=>w*Math.log(f/30)/Math.log(5000/30);
+ sx.fillStyle='#8d8f95';sx.font=(11*dpr)+'px Inter,sans-serif';
+ [50,100,200,500,1000,2000].forEach(f=>{const x=lx(f);sx.fillRect(x,0,1,h);sx.fillText(f>=1000?f/1000+'k':f,x+3,h-4)});
+ if(!ac||!running)return;
+ const bw=ac.sampleRate/an.fftSize;sx.beginPath();
+ for(let x=0;x<w;x+=1){const f=30*Math.pow(5000/30,x/w),i=Math.round(f/bw),v=Math.max(-110,fbuf[i]||-110),y=h-(v+110)/110*h;x?sx.lineTo(x,y):sx.moveTo(x,y)}
+ sx.strokeStyle='#ecdcb6';sx.lineWidth=1.2*dpr;sx.stroke();
+ sx.fillStyle='#ff3b2f';peaks.forEach(p=>{const x=lx(p.f);sx.fillRect(x-1*dpr,0,2*dpr,h)});
+}
+let lastChips=0;
+function chips(now){
+ if(now-lastChips<300)return;lastChips=now;
+ if(!running){return}
+ $('#peaks').innerHTML=peaks.length?peaks.map(p=>{const m=modeFor(p.f);return`<span><b>${p.f.toFixed(1)} Hz</b> · ${p.db.toFixed(0)} dB${st.view==='plate'?' · mode '+m.m+','+m.n:''}</span>`}).join(''):'<span>No clear tone heard yet</span>';
+}
+
+/* ---------- Chladni plate ---------- */
+const G=128,MM=16,cosT=[];
+for(let m=0;m<=MM;m++){const a=new Float32Array(G);for(let i=0;i<G;i++)a[i]=Math.cos(m*Math.PI*i/(G-1));cosT.push(a)}
+const PAIRS=[];for(let m=0;m<=MM;m++)for(let n=m+1;n<=MM;n++)PAIRS.push({m,n,s:m*m+n*n});
+function modeFor(f){const s=f/st.K;let b=PAIRS[0],d=1e9;for(const p of PAIRS){const e=Math.abs(p.s-s);if(e<d){d=e;b=p}}return b}
+const modes=new Map();
+function modeField(m,n){const u=new Float32Array(G*G),A=cosT[m],B=cosT[n];for(let j=0;j<G;j++)for(let i=0;i<G;i++)u[j*G+i]=A[i]*B[j]-B[i]*A[j];return u}
+function updModes(){
+ const tgt=new Map();
+ if(running)peaks.forEach(p=>{const m=modeFor(p.f),k=m.m+','+m.n,a=Math.pow(10,p.db/20),o=tgt.get(k);if(!o||o.a<a)tgt.set(k,{m,a,f:p.f})});
+ const mx=Math.max(1e-9,...[...tgt.values()].map(v=>v.a));
+ tgt.forEach((v,k)=>{if(!modes.has(k))modes.set(k,{u:modeField(v.m.m,v.m.n),a:0,f:v.f});modes.get(k).f=v.f});
+ modes.forEach((o,k)=>{const t=tgt.has(k)?tgt.get(k).a/mx:0;o.a+=(t-o.a)*.12;if(!tgt.has(k)&&o.a<.01)modes.delete(k)});
+}
+const E=new Float32Array(G*G);
+function energy(t){
+ E.fill(0);const L=[...modes.values()];
+ for(const o of L){const a2=o.a*o.a,u=o.u;for(let i=0;i<E.length;i++)E[i]+=a2*u[i]*u[i]}
+ for(let x=0;x<L.length;x++)for(let y=x+1;y<L.length;y++){const df=Math.abs(L[x].f-L[y].f);if(df<15){const k=2*L[x].a*L[y].a*Math.cos(2*Math.PI*df*t),u=L[x].u,v=L[y].u;for(let i=0;i<E.length;i++)E[i]+=k*u[i]*v[i]}}
+ let mx=0;for(let i=0;i<E.length;i++){if(E[i]<0)E[i]=0;if(E[i]>mx)mx=E[i]}return mx;
+}
+const N=9000,px=new Float32Array(N),py=new Float32Array(N);
+const scatter=()=>{for(let i=0;i<N;i++){px[i]=Math.random();py[i]=Math.random()}};scatter();
+$('#resand').onclick=scatter;
+const fc=document.createElement('canvas');fc.width=fc.height=G;const fx=fc.getContext('2d'),fimg=fx.createImageData(G,G);
+function drawPlate(t){
+ updModes();const mx=energy(t),inv=mx>0?1/mx:0,sk=.016*st.shake,dk=.006*st.shake;
+ if(inv)for(let i=0;i<N;i++){
+  const ix=Math.min(G-2,Math.max(1,px[i]*(G-1)+.5|0)),iy=Math.min(G-2,Math.max(1,py[i]*(G-1)+.5|0)),gi=iy*G+ix,a=Math.sqrt(E[gi]*inv)*sk;
+  if(a>0){const gx=(E[gi+1]-E[gi-1])*inv,gy=(E[gi+G]-E[gi-G])*inv;
+   let x=px[i]-gx*dk+(Math.random()+Math.random()-1)*a,y=py[i]-gy*dk+(Math.random()+Math.random()-1)*a;
+   if(x<0)x=-x;if(x>1)x=2-x;if(y<0)y=-y;if(y>1)y=2-y;px[i]=x;py[i]=y}}
+ cx.fillStyle='#17191d';cx.fillRect(0,0,W,W);
+ const pad=W*.04,S=W-2*pad;
+ if(st.field&&inv){const d=fimg.data;for(let i=0;i<E.length;i++){const v=Math.sqrt(E[i]*inv);d[i*4]=60+v*150;d[i*4+1]=30+v*40;d[i*4+2]=30+v*30;d[i*4+3]=255}fx.putImageData(fimg,0,0);cx.imageSmoothingEnabled=true;cx.drawImage(fc,pad,pad,S,S)}
+ else{cx.fillStyle='#202328';cx.fillRect(pad,pad,S,S)}
+ cx.fillStyle='#ecdcb6';cx.beginPath();const r=Math.max(1.2,1.3*dpr);
+ for(let i=0;i<N;i++)cx.rect(pad+px[i]*S,pad+py[i]*S,r,r);cx.fill();
+}
+
+/* ---------- laser mirror (XY of real waveform) ---------- */
+function drawLaser(){
+ cx.globalCompositeOperation='source-over';cx.fillStyle=`rgba(23,25,29,${st.pers})`;cx.fillRect(0,0,W,W);
+ if(!ac||!running)return;
+ an.getFloatTimeDomainData(tbuf);
+ const f0=peaks.length?peaks.reduce((a,b)=>b.db>a.db?b:a).f:220;
+ let tau=st.tauMs>0?Math.round(st.tauMs*ac.sampleRate/1000):Math.round(ac.sampleRate/(4*f0));
+ tau=Math.max(1,Math.min(4000,tau));
+ let pk=1e-6;for(let i=0;i<tbuf.length;i++){const v=Math.abs(tbuf[i]);if(v>pk)pk=v}
+ const g=W*.42/pk,c=W/2,n=Math.min(tbuf.length-tau,3000);
+ cx.globalCompositeOperation='lighter';cx.strokeStyle='rgba(255,59,47,.55)';cx.lineWidth=1.6*dpr;cx.beginPath();
+ for(let i=0;i<n;i++){const x=c+tbuf[i]*g,y=c-tbuf[i+tau]*g;i?cx.lineTo(x,y):cx.moveTo(x,y)}
+ cx.stroke();cx.globalCompositeOperation='source-over';
+}
+$('#pers').oninput=e=>st.pers=+e.target.value;
+$('#tau').oninput=e=>{st.tauMs=+e.target.value;$('#tauv').textContent=st.tauMs>0?st.tauMs.toFixed(2)+' ms':'auto (quarter cycle)'};
+
+/* ---------- camera trace ---------- */
+const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.loop=true;
+const pc=document.createElement('canvas'),pcx=pc.getContext('2d',{willReadFrequently:true});
+const oc=document.createElement('canvas'),ocx=oc.getContext('2d');
+let acc=null,oimg=null,trail=[],camOn=false,camFrames=0,camT0=0,camFps=0,lastVT=-1;
+function camSetup(){const vw=vid.videoWidth||640,vh=vid.videoHeight||480,pw=192,ph=Math.max(1,Math.round(pw*vh/vw));pc.width=oc.width=pw;pc.height=oc.height=ph;acc=new Float32Array(pw*ph);oimg=ocx.createImageData(pw,ph);trail=[];camOn=true;camFrames=0;camT0=performance.now()}
+vid.onloadedmetadata=()=>{camSetup();vid.play().catch(()=>{})};
+$('#camGo').onclick=async()=>{
+ try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('NotSupported');
+  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280}}});
+  vid.srcObject=s;status('Camera live. Lower the threshold until only the laser dot lights up.');
+ }catch(e){status('The camera was refused ('+(e.name||e.message)+'). '+(framed?'This embedded preview always blocks it; open the standalone lab to use it.':'Allow camera access for this site in your browser settings, then try again.')+' You can also load a recorded video of the laser.')}
+};
+$('#vfile').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.srcObject=null;vid.src=URL.createObjectURL(f);status('Playing '+f.name.slice(0,60)+' on a loop and tracing its red spot.')};
+$('#camClr').onclick=()=>{if(acc)acc.fill(0);trail=[]};
+$('#thr').oninput=e=>st.thr=+e.target.value;$('#expo').oninput=e=>st.expo=+e.target.value;
+function drawCam(now){
+ cx.fillStyle='#17191d';cx.fillRect(0,0,W,W);
+ if(!camOn||vid.readyState<2){cx.fillStyle='#9c9ea5';cx.font=(15*dpr)+'px Inter,sans-serif';cx.textAlign='center';cx.fillText('Start the camera or load a laser video',W/2,W/2);cx.textAlign='start';return}
+ const pw=pc.width,ph=pc.height;
+ if(vid.currentTime!==lastVT||vid.srcObject){lastVT=vid.currentTime;camFrames++;
+  pcx.drawImage(vid,0,0,pw,ph);const d=pcx.getImageData(0,0,pw,ph).data,o=oimg.data;let sx2=0,sy2=0,sw=0;
+  for(let i=0,p=0;i<acc.length;i++,p+=4){const r=d[p],s=r-(d[p+1]+d[p+2])/2;let v=acc[i]*st.expo;if(s>st.thr&&r>120){const w=s/255;if(w>v)v=w;sx2+=(i%pw)*w;sy2+=(i/pw|0)*w;sw+=w}acc[i]=v;
+   o[p]=255;o[p+1]=Math.min(255,v*v*255);o[p+2]=Math.min(255,v*v*180);o[p+3]=Math.min(255,v*400)}
+  ocx.putImageData(oimg,0,0);
+  if(sw>0){trail.push([sx2/sw/pw,sy2/sw/ph]);if(trail.length>240)trail.shift()}
+ }
+ if(now-camT0>1000){camFps=camFrames*1000/(now-camT0);camFrames=0;camT0=now}
+ const sc=Math.min(W/pw,W/ph),dw=pw*sc,dh=ph*sc,ox=(W-dw)/2,oy=(W-dh)/2;
+ cx.globalAlpha=.3;cx.drawImage(vid,ox,oy,dw,dh);cx.globalAlpha=1;
+ cx.globalCompositeOperation='lighter';cx.imageSmoothingEnabled=true;cx.drawImage(oc,ox,oy,dw,dh);cx.globalCompositeOperation='source-over';
+ if(trail.length>1){cx.strokeStyle='rgba(236,220,182,.6)';cx.lineWidth=1*dpr;cx.beginPath();trail.forEach((p,i)=>{const x=ox+p[0]*dw,y=oy+p[1]*dh;i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}
+ cx.fillStyle='#ecebe6';cx.font=(13*dpr)+'px Inter,sans-serif';cx.fillText(camFps.toFixed(0)+' frames per second',12*dpr,W-14*dpr);
+}
+
+/* ---------- motion sensor ---------- */
+const MB=512,mt=new Float64Array(MB),ma=[new Float32Array(MB),new Float32Array(MB),new Float32Array(MB)];let mi=0,mcount=0,motOn=false;
+function onMot(e){const a=e.acceleration&&e.acceleration.x!=null?e.acceleration:e.accelerationIncludingGravity;if(!a)return;mt[mi]=performance.now();ma[0][mi]=a.x||0;ma[1][mi]=a.y||0;ma[2][mi]=a.z||0;mi=(mi+1)%MB;mcount++}
+$('#motGo').onclick=async()=>{
+ try{
+  if(typeof DeviceMotionEvent==='undefined')throw new Error('no DeviceMotionEvent');
+  if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error('permission '+r)}
+  if(!motOn){window.addEventListener('devicemotion',onMot);motOn=true}
+  status('Listening for motion events…');
+  setTimeout(()=>{status(mcount?'Motion sensor live.':'No motion events arrived. '+(framed?'This embedded preview blocks the sensor; open the standalone lab on a phone.':'This device may have no motion sensor; laptops usually do not. Try it on a phone.'))},1500);
+ }catch(e){status('Motion sensor unavailable ('+(e.message||e.name)+').')}
+};
+function drawMotion(){
+ cx.fillStyle='#17191d';cx.fillRect(0,0,W,W);cx.font=(14*dpr)+'px Inter,sans-serif';
+ if(!mcount){cx.fillStyle='#9c9ea5';cx.textAlign='center';cx.fillText('Enable the motion sensor to see raw readings',W/2,W/2);cx.textAlign='start';return}
+ const n=Math.min(mcount,MB),idx=k=>(mi-n+k+MB*2)%MB,span=mt[idx(n-1)]-mt[idx(0)],rate=n>1?(n-1)*1000/span:0;
+ const cols=['#ff3b2f','#ecdcb6','#8fb3c9'],h=W*.5/3;
+ for(let c=0;c<3;c++){let mean=0,pk=.05;for(let k=0;k<n;k++)mean+=ma[c][idx(k)];mean/=n;for(let k=0;k<n;k++)pk=Math.max(pk,Math.abs(ma[c][idx(k)]-mean));
+  cx.strokeStyle=cols[c];cx.lineWidth=1.3*dpr;cx.beginPath();
+  for(let k=0;k<n;k++){const x=W*k/(MB-1),y=h*(c+.5)+10*dpr-(ma[c][idx(k)]-mean)/pk*h*.45;k?cx.lineTo(x,y):cx.moveTo(x,y)}cx.stroke();
+  cx.fillStyle=cols[c];cx.fillText('xyz'[c]+' axis',8*dpr,h*c+22*dpr)}
+ // spectrum of z axis (naive DFT, 256 samples)
+ const M=Math.min(256,n),top=W*.56,hh=W*.36;
+ if(M>=32&&rate>0){const bins=M/2,mag=new Float32Array(bins);let mean=0;for(let k=0;k<M;k++)mean+=ma[2][idx(n-M+k)];mean/=M;
+  for(let b=1;b<bins;b++){let re=0,im=0;for(let k=0;k<M;k++){const v=ma[2][idx(n-M+k)]-mean,ph=2*Math.PI*b*k/M;re+=v*Math.cos(ph);im-=v*Math.sin(ph)}mag[b]=Math.hypot(re,im)}
+  const mx=Math.max(1e-6,...mag);cx.fillStyle='#ecdcb6';
+  for(let b=1;b<bins;b++){const x=W*b/bins,bh=mag[b]/mx*hh;cx.fillRect(x,top+hh-bh,Math.max(1,W/bins-1),bh)}
+  cx.fillStyle='#ecebe6';cx.fillText('Spectrum, 0 to '+(rate/2).toFixed(0)+' Hz (the highest frequency this rate can see)',8*dpr,top-8*dpr)}
+ cx.fillStyle='#ff3b2f';cx.font='600 '+(16*dpr)+'px Inter,sans-serif';cx.fillText(rate.toFixed(0)+' readings per second',8*dpr,W-14*dpr);
+}
+
+/* ---------- plate controls ---------- */
+$('#kq').value=st.K;$('#kv').textContent=st.K;
+$('#kq').oninput=e=>{st.K=+e.target.value;$('#kv').textContent=st.K;save()};
+$('#shake').oninput=e=>st.shake=+e.target.value;
+$('#fieldT').onclick=e=>{st.field=!st.field;e.currentTarget.setAttribute('aria-pressed',st.field);e.currentTarget.textContent=st.field?'Hide wave field':'Show wave field'};
+
+/* ---------- loop ---------- */
+function loop(now){
+ if(ac&&running)findPeaks();else if(peaks.length&&!running)peaks=[];
+ const t=ac?ac.currentTime:now/1000;
+ if(st.view==='plate')drawPlate(t);else if(st.view==='laser')drawLaser();else if(st.view==='cam')drawCam(now);else drawMotion();
+ drawSpec();chips(now);
+ requestAnimationFrame(loop);
+}
+
+/* ---------- feasibility bars ---------- */
+const LOG=v=>Math.log10(v)/5*100;
+const BARS=[['Microphone',48000,'48,000 a second'],['Camera, native slow motion',240,'240 frames a second'],['Camera in the browser',60,'30 to 60 frames a second'],['Motion sensor, native app',400,'about 100 to 500 a second'],['Motion sensor in the browser',60,'about 60 a second']];
+$('#bars').innerHTML=BARS.map(b=>`<div class="bar"><div class="lbl"><b>${b[0]}</b><span>${b[2]}</span></div><div class="track"><i style="width:${LOG(b[1]).toFixed(1)}%"></i><u style="left:${LOG(100).toFixed(1)}%;width:${(LOG(10000)-LOG(100)).toFixed(1)}%"></u></div></div>`).join('');
+
+renderTones();paintSeg();fit();requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
