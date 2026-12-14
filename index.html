@@ -22,7 +22,7 @@ h3{font-size:19px;font-weight:700;margin-bottom:6px}
 header p{color:var(--mute);margin:10px 0 0;max-width:64ch}
 .lab{display:grid;gap:22px;grid-template-columns:minmax(0,1fr);margin-top:22px}
 @media(min-width:880px){.lab{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.view{top:12px}.ctl{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;padding:4px 10px 16px 4px}}
-@media(max-width:879px){.view{box-shadow:0 10px 14px -12px #0006}.stage{width:min(100%,44vh)}#spec{height:48px;margin-top:6px}.peaks{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin-top:6px}.peaks span{flex:none}}
+@media(max-width:879px){.view{box-shadow:0 10px 14px -12px #0006}.status{font-size:13px;padding:6px 10px}.stage{width:min(100%,42vh)}#spec{height:48px;margin-top:6px}.peaks{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin-top:6px}.peaks span{flex:none}}
 .view{position:sticky;top:0;z-index:5;align-self:start;background:var(--bg);padding-block:8px}
 .stage{position:relative;background:var(--plate);border-radius:12px;overflow:hidden;aspect-ratio:1;width:min(100%,calc(100vh - 200px));margin-inline:auto;box-shadow:0 18px 40px -24px #000}
 .stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -46,7 +46,11 @@ label.k{display:block;font-size:13px;color:var(--mute);margin-bottom:6px}
 input[type=number]{font:16px Inter,system-ui,sans-serif;width:100%;min-height:44px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
 input[type=range]{width:100%;accent-color:var(--acc);min-height:30px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.status{font-size:14px;background:var(--panel);border-radius:10px;padding:10px 12px;color:var(--ink)}
+.status{font-size:14px;background:var(--panel);border-radius:10px;padding:8px 12px;color:var(--ink);margin-top:8px}
+.view[data-v=cam] #spec,.view[data-v=cam] .peaks,.view[data-v=motion] #spec,.view[data-v=motion] .peaks{display:none}
+.diag{font-size:13px;color:var(--mute);margin-top:6px;font-variant-numeric:tabular-nums}
+.ver{font-size:13px;color:var(--mute);margin-top:6px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .file input{position:absolute;width:1px;height:1px;opacity:0}
 .file{position:relative}
 audio{width:100%;margin-top:8px}
@@ -77,6 +81,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <body>
 <header class="band" style="padding-bottom:0"><div class="wrap">
 <h1>Digital Cymatics Lab</h1>
+<div class="ver">Version 5, December 14</div>
 <p>Play overlapping tones or listen through the microphone. The page measures the real spectrum and waveform, then shows them as a sand plate, a laser-mirror trace, a camera long exposure, or raw motion-sensor data.</p>
 </div></header>
 
@@ -85,6 +90,8 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas><div class="tag" id="tag"></div></div>
 <canvas id="spec" aria-label="Live spectrum, 30 Hz to 5 kHz"></canvas>
 <div class="peaks" id="peaks"><span>Press Start sound to measure the spectrum</span></div>
+<div class="status" id="status" role="status">Ready. Start with the tone mixer; the microphone, camera and motion sensor ask for permission when you pick them.</div>
+<div class="diag" id="diag" hidden></div>
 </section>
 
 <section class="ctl">
@@ -146,7 +153,6 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <p class="note">Lay the phone on the plate or speaker. The page reports the true event rate; anything above half that rate cannot be seen and folds back as false low frequencies.</p>
 </div>
 
-<div class="status" id="status" role="status">Ready. Start with the tone mixer; the microphone, camera and motion sensor ask for permission when you pick them.</div>
 </section>
 </div></main>
 
@@ -279,7 +285,7 @@ function paintSeg(){
  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));
  document.querySelectorAll('#srcs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===st.src));
  $('#fileBtn').style.cssText=st.src==='file'?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'';
- $('#tag').innerHTML=TAGS[st.view];$('#stage').classList.toggle('cam',st.view==='cam');
+ $('#tag').innerHTML=TAGS[st.view];$('#stage').classList.toggle('cam',st.view==='cam');$('.view').dataset.v=st.view;
  $('#plateBox').hidden=st.view!=='plate';$('#laserBox').hidden=st.view!=='laser';$('#camBox').hidden=st.view!=='cam';$('#motionBox').hidden=st.view!=='motion';
 }
 $('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.view=b.dataset.v;paintSeg();if(st.view==='cam'&&vid.paused&&(vid.srcObject||vid.currentSrc))vid.play().catch(()=>{});cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)});
@@ -388,7 +394,7 @@ async function startCam(){
   let s;
   try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}})}
   catch(e){if(e.name==='NotAllowedError'||e.name==='SecurityError')throw e;s=await navigator.mediaDevices.getUserMedia({video:true})}
-  camStream=s;vid.loop=false;vid.removeAttribute('src');vid.srcObject=s;
+  camStream=s;$('#camGo').textContent='Camera on, tap to restart';$('#camGo').classList.add('on');s.getVideoTracks().forEach(t=>t.onended=()=>{$('#camGo').textContent='Start camera';$('#camGo').classList.remove('on');status('The camera stopped. Tap Start camera to reopen it.')});vid.loop=false;vid.removeAttribute('src');vid.srcObject=s;
   await vid.play().catch(()=>{});
   const tr=s.getVideoTracks()[0],cs=tr&&tr.getSettings?tr.getSettings():{};
   status('Camera live'+(cs.width?' at '+cs.width+'×'+cs.height+(cs.frameRate?', '+Math.round(cs.frameRate)+' fps':''):'')+'. Lower the threshold until only the laser dot lights up.');
@@ -426,6 +432,7 @@ $('#motGo').onclick=async()=>{
   if(typeof DeviceMotionEvent==='undefined')throw new Error('no DeviceMotionEvent');
   if(typeof DeviceMotionEvent.requestPermission==='function'){const r=await DeviceMotionEvent.requestPermission();if(r!=='granted')throw new Error('permission '+r)}
   if(!motOn){window.addEventListener('devicemotion',onMot);motOn=true}
+  $('#motGo').textContent='Motion sensor on';$('#motGo').classList.add('on');
   status('Listening for motion events…');
   setTimeout(()=>{status(mcount?'Motion sensor live.':'No motion events arrived. '+(framed?'This embedded preview blocks the sensor; open the standalone lab on a phone.':'This device may have no motion sensor; laptops usually do not. Try it on a phone.'))},1500);
  }catch(e){status('Motion sensor unavailable ('+(e.message||e.name)+').')}
@@ -456,11 +463,29 @@ $('#shake').oninput=e=>st.shake=+e.target.value;
 $('#fieldT').onclick=e=>{st.field=!st.field;e.currentTarget.setAttribute('aria-pressed',st.field);e.currentTarget.textContent=st.field?'Hide wave field':'Show wave field'};
 
 /* ---------- loop ---------- */
+let lastErr='',lastDiag=0;
+function diag(now){
+ if(now-lastDiag<250)return;lastDiag=now;const d=$('#diag');
+ let t='';
+ if(st.view==='cam'){
+  const tr=camStream&&camStream.getVideoTracks()[0];
+  t='Camera: '+(tr?'stream '+tr.readyState+(tr.muted?' (no frames from the camera)':''):(vid.currentSrc?'video file':'not started'))+
+    ' · picture '+(vid.videoWidth?vid.videoWidth+'×'+vid.videoHeight:'none')+' · '+(vid.paused?'paused':'playing')+' · ready '+vid.readyState+'/4'+(camOn?' · '+camFps.toFixed(0)+' fps':'');
+ }else if(st.view==='motion'){
+  t='Motion: '+(motOn?mcount+' readings received':'not started')+(typeof DeviceMotionEvent==='undefined'?' · this browser has no motion events':'');
+ }
+ if(lastErr)t+=(t?' · ':'')+'Error: '+lastErr;
+ d.hidden=!t;d.textContent=t;
+}
+window.addEventListener('error',e=>{lastErr=(e.message||'unknown').slice(0,140)});
 function loop(now){
- if(ac&&running)findPeaks();else if(peaks.length&&!running)peaks=[];
- const t=ac?ac.currentTime:now/1000;
- if(st.view==='plate')drawPlate(t);else if(st.view==='laser')drawLaser();else if(st.view==='cam')drawCam(now);else drawMotion();
- drawSpec();chips(now);
+ try{
+  if(ac&&running)findPeaks();else if(peaks.length&&!running)peaks=[];
+  const t=ac?ac.currentTime:now/1000;
+  if(st.view==='plate')drawPlate(t);else if(st.view==='laser')drawLaser();else if(st.view==='cam')drawCam(now);else drawMotion();
+  drawSpec();chips(now);
+ }catch(e){lastErr=(e.message||String(e)).slice(0,140)}
+ try{diag(now)}catch(e){}
  requestAnimationFrame(loop);
 }
 
