@@ -25,7 +25,8 @@ header p{color:var(--mute);margin:10px 0 0;max-width:64ch}
 @media(max-width:879px){.view{box-shadow:0 10px 14px -12px #0006}.stage{width:min(100%,44vh)}#spec{height:48px;margin-top:6px}.peaks{flex-wrap:nowrap;overflow-x:auto;min-height:0;margin-top:6px}.peaks span{flex:none}}
 .view{position:sticky;top:0;z-index:5;align-self:start;background:var(--bg);padding-block:8px}
 .stage{position:relative;background:var(--plate);border-radius:12px;overflow:hidden;aspect-ratio:1;width:min(100%,calc(100vh - 200px));margin-inline:auto;box-shadow:0 18px 40px -24px #000}
-.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage canvas,.stage video{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage video{object-fit:contain;opacity:.55;visibility:hidden}.stage.cam video{visibility:visible}
 .tag{position:absolute;left:12px;top:12px;right:12px;font-size:13px;color:#d9d6cd;background:#0009;padding:6px 10px;border-radius:8px;width:fit-content}
 .tag b{color:var(--laser)}
 #spec{display:block;width:100%;height:70px;margin-top:8px;background:var(--plate);border-radius:10px}
@@ -81,7 +82,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 
 <main class="band" style="padding-top:0"><div class="wrap lab">
 <section class="view">
-<div class="stage" id="stage"><canvas id="cv"></canvas><div class="tag" id="tag"></div></div>
+<div class="stage" id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas><div class="tag" id="tag"></div></div>
 <canvas id="spec" aria-label="Live spectrum, 30 Hz to 5 kHz"></canvas>
 <div class="peaks" id="peaks"><span>Press Start sound to measure the spectrum</span></div>
 </section>
@@ -132,7 +133,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 </div>
 
 <div id="camBox" hidden>
-<div class="row"><button id="camGo">Start camera</button><label class="file">Load laser video<input type="file" id="vfile" accept="video/*"></label><button id="camClr">Clear exposure</button></div>
+<div class="row"><button id="camGo">Start camera</button><button id="camFlip">Switch camera</button><label class="file">Load laser video<input type="file" id="vfile" accept="video/*"></label><button id="camClr">Clear exposure</button></div>
 <label class="k" for="thr" style="margin-top:10px">Red spot threshold</label>
 <input type="range" id="thr" min="10" max="200" step="1" value="70">
 <label class="k" for="expo">Exposure length</label>
@@ -278,10 +279,10 @@ function paintSeg(){
  document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.view));
  document.querySelectorAll('#srcs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===st.src));
  $('#fileBtn').style.cssText=st.src==='file'?'background:var(--ink);color:var(--bg);border-color:var(--ink)':'';
- $('#tag').innerHTML=TAGS[st.view];
+ $('#tag').innerHTML=TAGS[st.view];$('#stage').classList.toggle('cam',st.view==='cam');
  $('#plateBox').hidden=st.view!=='plate';$('#laserBox').hidden=st.view!=='laser';$('#camBox').hidden=st.view!=='cam';$('#motionBox').hidden=st.view!=='motion';
 }
-$('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.view=b.dataset.v;paintSeg();cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)});
+$('#views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.view=b.dataset.v;paintSeg();if(st.view==='cam'&&vid.paused&&(vid.srcObject||vid.currentSrc))vid.play().catch(()=>{});cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)});
 
 /* ---------- spectrum + peaks ---------- */
 let peaks=[];
@@ -370,23 +371,37 @@ $('#pers').oninput=e=>st.pers=+e.target.value;
 $('#tau').oninput=e=>{st.tauMs=+e.target.value;$('#tauv').textContent=st.tauMs>0?st.tauMs.toFixed(2)+' ms':'auto (quarter cycle)'};
 
 /* ---------- camera trace ---------- */
-const vid=document.createElement('video');vid.muted=true;vid.playsInline=true;vid.loop=true;
+const vid=$('#vid');vid.muted=true;vid.playsInline=true;vid.setAttribute('playsinline','');vid.setAttribute('muted','');
+let camStream=null,facing='environment';
 const pc=document.createElement('canvas'),pcx=pc.getContext('2d',{willReadFrequently:true});
 const oc=document.createElement('canvas'),ocx=oc.getContext('2d');
-let acc=null,oimg=null,trail=[],camOn=false,camFrames=0,camT0=0,camFps=0,lastVT=-1;
-function camSetup(){const vw=vid.videoWidth||640,vh=vid.videoHeight||480,pw=192,ph=Math.max(1,Math.round(pw*vh/vw));pc.width=oc.width=pw;pc.height=oc.height=ph;acc=new Float32Array(pw*ph);oimg=ocx.createImageData(pw,ph);trail=[];camOn=true;camFrames=0;camT0=performance.now()}
-vid.onloadedmetadata=()=>{camSetup();vid.play().catch(()=>{})};
-$('#camGo').onclick=async()=>{
- try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('NotSupported');
-  const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',frameRate:{ideal:60},width:{ideal:1280}}});
-  vid.srcObject=s;status('Camera live. Lower the threshold until only the laser dot lights up.');
- }catch(e){status('The camera was refused ('+(e.name||e.message)+'). '+(framed?'This embedded preview always blocks it; open the standalone lab to use it.':'Allow camera access for this site in your browser settings, then try again.')+' You can also load a recorded video of the laser.')}
-};
-$('#vfile').onchange=e=>{const f=e.target.files[0];if(!f)return;vid.srcObject=null;vid.src=URL.createObjectURL(f);status('Playing '+f.name.slice(0,60)+' on a loop and tracing its red spot.')};
+let acc=null,oimg=null,trail=[],camOn=false,camFrames=0,camT0=0,camFps=0,lastVT=-1,vfc=0,vfcOn=false;
+function onVF(){vfc++;vid.requestVideoFrameCallback(onVF)}
+function camSetup(){const vw=vid.videoWidth||640,vh=vid.videoHeight||480,pw=192,ph=Math.max(1,Math.round(pw*vh/vw));pc.width=oc.width=pw;pc.height=oc.height=ph;acc=new Float32Array(pw*ph);oimg=ocx.createImageData(pw,ph);trail=[];camOn=true;camFrames=0;vfc=0;camT0=performance.now();if(!vfcOn&&'requestVideoFrameCallback' in vid){vfcOn=true;vid.requestVideoFrameCallback(onVF)}}
+vid.onloadedmetadata=()=>{camSetup();vid.play().catch(e=>status('The video would not play ('+e.name+'). Tap Start camera again.'))};
+async function startCam(){
+ try{
+  if(!window.isSecureContext)throw new Error('the page is not on HTTPS');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('this browser has no camera access');
+  if(camStream)camStream.getTracks().forEach(t=>t.stop());
+  status('Asking for the camera…');
+  let s;
+  try{s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:60}}})}
+  catch(e){if(e.name==='NotAllowedError'||e.name==='SecurityError')throw e;s=await navigator.mediaDevices.getUserMedia({video:true})}
+  camStream=s;vid.loop=false;vid.removeAttribute('src');vid.srcObject=s;
+  await vid.play().catch(()=>{});
+  const tr=s.getVideoTracks()[0],cs=tr&&tr.getSettings?tr.getSettings():{};
+  status('Camera live'+(cs.width?' at '+cs.width+'×'+cs.height+(cs.frameRate?', '+Math.round(cs.frameRate)+' fps':''):'')+'. Lower the threshold until only the laser dot lights up.');
+  setTimeout(()=>{if(vid.readyState<2||!vid.videoWidth)status('The camera opened but sent no picture. Close other apps using the camera, then tap Start camera again.')},3000);
+ }catch(e){status('The camera was refused ('+(e.name||'')+(e.message?': '+e.message:'')+'). '+(framed?'This embedded preview always blocks it; open the standalone lab to use it.':'Allow camera access for this site in your browser settings, then try again.')+' You can also load a recorded video of the laser.')}
+}
+$('#camGo').onclick=startCam;
+$('#camFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';startCam()};
+$('#vfile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}vid.srcObject=null;vid.loop=true;vid.src=URL.createObjectURL(f);vid.play().catch(()=>{});status('Playing '+f.name.slice(0,60)+' on a loop and tracing its red spot.')};
 $('#camClr').onclick=()=>{if(acc)acc.fill(0);trail=[]};
 $('#thr').oninput=e=>st.thr=+e.target.value;$('#expo').oninput=e=>st.expo=+e.target.value;
 function drawCam(now){
- cx.fillStyle='#17191d';cx.fillRect(0,0,W,W);
+ cx.clearRect(0,0,W,W);
  if(!camOn||vid.readyState<2){cx.fillStyle='#9c9ea5';cx.font=(15*dpr)+'px Inter,sans-serif';cx.textAlign='center';cx.fillText('Start the camera or load a laser video',W/2,W/2);cx.textAlign='start';return}
  const pw=pc.width,ph=pc.height;
  if(vid.currentTime!==lastVT||vid.srcObject){lastVT=vid.currentTime;camFrames++;
@@ -396,9 +411,8 @@ function drawCam(now){
   ocx.putImageData(oimg,0,0);
   if(sw>0){trail.push([sx2/sw/pw,sy2/sw/ph]);if(trail.length>240)trail.shift()}
  }
- if(now-camT0>1000){camFps=camFrames*1000/(now-camT0);camFrames=0;camT0=now}
+ if(now-camT0>1000){camFps=(vfcOn?vfc:camFrames)*1000/(now-camT0);camFrames=0;vfc=0;camT0=now}
  const sc=Math.min(W/pw,W/ph),dw=pw*sc,dh=ph*sc,ox=(W-dw)/2,oy=(W-dh)/2;
- cx.globalAlpha=.3;cx.drawImage(vid,ox,oy,dw,dh);cx.globalAlpha=1;
  cx.globalCompositeOperation='lighter';cx.imageSmoothingEnabled=true;cx.drawImage(oc,ox,oy,dw,dh);cx.globalCompositeOperation='source-over';
  if(trail.length>1){cx.strokeStyle='rgba(236,220,182,.6)';cx.lineWidth=1*dpr;cx.beginPath();trail.forEach((p,i)=>{const x=ox+p[0]*dw,y=oy+p[1]*dh;i?cx.lineTo(x,y):cx.moveTo(x,y)});cx.stroke()}
  cx.fillStyle='#ecebe6';cx.font=(13*dpr)+'px Inter,sans-serif';cx.fillText(camFps.toFixed(0)+' frames per second',12*dpr,W-14*dpr);
