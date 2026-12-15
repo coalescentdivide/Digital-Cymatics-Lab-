@@ -81,7 +81,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <body>
 <header class="band" style="padding-bottom:0"><div class="wrap">
 <h1>Digital Cymatics Lab</h1>
-<div class="ver">Version 6, December 14</div>
+<div class="ver">Version 7, December 15</div>
 <p>Play overlapping tones or listen through the microphone. The page measures the real spectrum and waveform, then shows them as a sand plate, a laser-mirror trace, a camera long exposure, or raw motion-sensor data.</p>
 </div></header>
 
@@ -132,7 +132,9 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 </div>
 
 <div id="laserBox" hidden>
-<label class="k" for="pers">Trace persistence</label>
+<label class="k" style="margin-top:4px">Laser colour</label>
+<div class="seg" id="dcol"></div>
+<label class="k" for="pers" style="margin-top:10px">Trace persistence</label>
 <input type="range" id="pers" min="0.02" max="0.5" step="0.01" value="0.12">
 <label class="k" for="tau">Mirror axis offset: <span id="tauv">auto (quarter cycle)</span></label>
 <input type="range" id="tau" min="0" max="5" step="0.05" value="0">
@@ -158,29 +160,6 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 </section>
 </div></main>
 
-<section class="band dark"><div class="wrap">
-<h2>Only the microphone is fast enough to hear a plate vibrate</h2>
-<p style="max-width:68ch;margin-top:12px">Plates and membranes used for cymatics ring at roughly 50 Hz to 5 kHz. A sensor has to sample at more than twice a tone's frequency to record it. Bars show samples per second on a log scale; the red band is the cymatics range.</p>
-<div class="bars" id="bars"></div>
-<div class="axis"><span>1</span><span>10</span><span>100</span><span>1k</span><span>10k</span><span>100k per second</span></div>
-<div class="cols">
-<div><span class="verdict r">Real capture</span><h3>Microphone waveform</h3><p>48,000 samples a second records the actual vibration in full. Frequencies, loudness, beating and the waveform shape are all measured, not assumed. The Laser mirror view draws this signal directly.</p></div>
-<div><span class="verdict r">Real capture, integrated</span><h3>Camera on a laser spot</h3><p>At 30 to 60 frames a second the camera cannot follow each wiggle, but every frame is a short exposure, so it records the figure the dot sweeps out. That is the same thing your eye sees on the wall.</p></div>
-<div><span class="verdict">Rebuilt from measurements</span><h3>Sand plate pattern</h3><p>One microphone hears one point, not the whole plate, so the spatial pattern is computed: each measured frequency is matched to a square-plate mode and the sand drifts to where the plate is still. The stiffness slider stands in for your plate's size and thickness.</p></div>
-</div>
-<p class="note" style="margin-top:24px;color:#8d8f95">Browser motion events arrive at about 60 per second on iOS and Chrome, which caps web sensors at that rate (<a style="color:#c9c7c0" href="https://chromium.googlesource.com/chromium/src.git/+show/HEAD/services/device/generic_sensor/README.md">Chromium sensor notes</a>, <a style="color:#c9c7c0" href="https://developer.apple.com/forums/thread/813136">Apple developer forums</a>). Native apps can read faster, a few hundred per second on many phones, which is still below most plate tones.</p>
-</div></section>
-
-<section class="band"><div class="wrap">
-<h2>Three rigs to try</h2>
-<div class="rigs">
-<div><h3>Sand plate and microphone</h3><ol><li>Mount a thin metal or acrylic plate on a speaker driver and sprinkle fine sand or salt.</li><li>Play tones from this page into the speaker, or a separate tone source.</li><li>Switch to Microphone with the phone near the plate, then tune Plate stiffness until the on-screen sand matches the real one. After that, new tone mixes predict the real pattern.</li></ol></div>
-<div><h3>Laser on a membrane mirror</h3><ol><li>Stretch a balloon over a bowl or tube in front of a speaker and glue a small mirror off-centre.</li><li>Bounce a low-power laser pointer off the mirror onto a wall. Never aim it at eyes or look into the beam.</li><li>Open Camera trace, aim at the wall, and lower the threshold until only the dot shows. Compare with the Laser mirror view of the microphone signal.</li></ol></div>
-<div><h3>Phone on the plate</h3><ol><li>Lay the phone flat on the plate or speaker cabinet.</li><li>Open Motion sensor and play a tone below 25 Hz to see the plate's real motion.</li><li>Raise the tone and watch the trace turn into aliased noise; this is the sampling limit in action.</li></ol></div>
-</div>
-</div></section>
-
-<footer class="band"><div class="wrap" id="foot">The microphone, camera and motion sensor each ask for permission the first time you pick them. On iPhone, motion needs an extra tap to allow, and playing tones while the microphone listens can make the speaker quieter. Inside an embedded preview, such as Claude's, those sensors are blocked; open <a href="https://coalescentdivide.github.io/Digital-Cymatics-Lab-/">the standalone lab</a> to use them.</div></footer>
 
 <script>
 {
@@ -190,10 +169,11 @@ const PRE=[
  {n:'Tritone',t:[300,424.26]},{n:'Beating',t:[440,443]},{n:'Cluster',t:[523,587,659,698]}];
 const st={view:'plate',src:'mix',K:18,shake:1,field:false,pers:.12,tauMs:0,thr:70,expo:.97,
  tones:[{on:true,f:220,g:.7},{on:true,f:330,g:.6},{on:false,f:440,g:.5},{on:false,f:523,g:.4}]};
-st.laser='red';
-try{const s=JSON.parse(localStorage.getItem('cymlab')||'null');if(s&&Array.isArray(s.tones)&&s.tones.length===4){st.tones=s.tones;st.K=+s.K||18}if(s&&['red','green','blue','any'].includes(s.laser))st.laser=s.laser}catch(e){}
-const save=()=>{try{localStorage.setItem('cymlab',JSON.stringify({tones:st.tones,K:st.K,laser:st.laser}))}catch(e){}};
+st.laser='red';st.disp='red';
+try{const s=JSON.parse(localStorage.getItem('cymlab')||'null');if(s&&Array.isArray(s.tones)&&s.tones.length===4){st.tones=s.tones;st.K=+s.K||18}if(s&&['red','green','blue','any'].includes(s.laser))st.laser=s.laser;if(s&&typeof s.disp==='string')st.disp=s.disp}catch(e){}
+const save=()=>{try{localStorage.setItem('cymlab',JSON.stringify({tones:st.tones,K:st.K,laser:st.laser,disp:st.disp}))}catch(e){}};
 const LC={red:[255,59,47],green:[60,255,90],blue:[120,90,255],any:[255,245,225]};
+const DC={red:{n:'Red',c:[255,45,35]},green:{n:'Green',c:[40,255,80]},blue:{n:'Blue',c:[40,120,255]},violet:{n:'Violet',c:[160,70,255]},yellow:{n:'Yellow',c:[255,215,40]},white:{n:'White',c:[255,250,240]}};
 const status=t=>{$('#status').textContent=t};
 let framed=true;try{framed=window.self!==window.top}catch(e){}
 
@@ -373,9 +353,10 @@ function drawLaser(){
  tau=Math.max(1,Math.min(4000,tau));
  let pk=1e-6;for(let i=0;i<tbuf.length;i++){const v=Math.abs(tbuf[i]);if(v>pk)pk=v}
  const g=W*.42/pk,c=W/2,n=Math.min(tbuf.length-tau,3000);
- cx.globalCompositeOperation='lighter';cx.strokeStyle='rgba('+LC[st.laser].join(',')+',.55)';cx.lineWidth=1.6*dpr;cx.beginPath();
+ const lc=(DC[st.disp]||DC.red).c.join(',');cx.beginPath();
  for(let i=0;i<n;i++){const x=c+tbuf[i]*g,y=c-tbuf[i+tau]*g;i?cx.lineTo(x,y):cx.moveTo(x,y)}
- cx.stroke();cx.globalCompositeOperation='source-over';
+ cx.lineJoin='round';cx.strokeStyle='rgba('+lc+',.25)';cx.lineWidth=5*dpr;cx.stroke();
+ cx.strokeStyle='rgba('+lc+',.95)';cx.lineWidth=1.6*dpr;cx.stroke();
 }
 $('#pers').oninput=e=>st.pers=+e.target.value;
 $('#tau').oninput=e=>{st.tauMs=+e.target.value;$('#tauv').textContent=st.tauMs>0?st.tauMs.toFixed(2)+' ms':'auto (quarter cycle)'};
@@ -413,6 +394,10 @@ $('#thr').oninput=e=>st.thr=+e.target.value;
 const paintL=()=>document.querySelectorAll('#lcol button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===st.laser));
 $('#lcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.laser=b.dataset.c;paintL();save();if(acc)acc.fill(0);trail=[]});
 paintL();
+$('#dcol').innerHTML=Object.entries(DC).map(([k,v])=>`<button data-d="${k}" aria-pressed="false"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:rgb(${v.c.join(',')})"></i>${v.n}</button>`).join('');
+const paintD=()=>document.querySelectorAll('#dcol button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===st.disp));
+$('#dcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.disp=b.dataset.d;paintD();save();cx.fillStyle='#17191d';cx.fillRect(0,0,W,W)});
+if(!DC[st.disp])st.disp='red';paintD();
 // how strongly a pixel looks like the chosen laser, about 0 to 255
 function spot(r,g,b){
  switch(st.laser){
@@ -504,11 +489,6 @@ function loop(now){
  try{diag(now)}catch(e){}
  requestAnimationFrame(loop);
 }
-
-/* ---------- feasibility bars ---------- */
-const LOG=v=>Math.log10(v)/5*100;
-const BARS=[['Microphone',48000,'48,000 a second'],['Camera, native slow motion',240,'240 frames a second'],['Camera in the browser',60,'30 to 60 frames a second'],['Motion sensor, native app',400,'about 100 to 500 a second'],['Motion sensor in the browser',60,'about 60 a second']];
-$('#bars').innerHTML=BARS.map(b=>`<div class="bar"><div class="lbl"><b>${b[0]}</b><span>${b[2]}</span></div><div class="track"><i style="width:${LOG(b[1]).toFixed(1)}%"></i><u style="left:${LOG(100).toFixed(1)}%;width:${(LOG(10000)-LOG(100)).toFixed(1)}%"></u></div></div>`).join('');
 
 renderTones();paintSeg();fit();requestAnimationFrame(loop);
 }
