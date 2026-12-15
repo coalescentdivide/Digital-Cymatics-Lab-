@@ -81,7 +81,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 <body>
 <header class="band" style="padding-bottom:0"><div class="wrap">
 <h1>Digital Cymatics Lab</h1>
-<div class="ver">Version 5, December 14</div>
+<div class="ver">Version 6, December 14</div>
 <p>Play overlapping tones or listen through the microphone. The page measures the real spectrum and waveform, then shows them as a sand plate, a laser-mirror trace, a camera long exposure, or raw motion-sensor data.</p>
 </div></header>
 
@@ -141,11 +141,13 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--mute)}
 
 <div id="camBox" hidden>
 <div class="row"><button id="camGo">Start camera</button><button id="camFlip">Switch camera</button><label class="file">Load laser video<input type="file" id="vfile" accept="video/*"></label><button id="camClr">Clear exposure</button></div>
-<label class="k" for="thr" style="margin-top:10px">Red spot threshold</label>
+<label class="k" style="margin-top:10px">Laser colour</label>
+<div class="seg" id="lcol"><button data-c="red" aria-pressed="true">Red</button><button data-c="green" aria-pressed="false">Green</button><button data-c="blue" aria-pressed="false">Blue or violet</button><button data-c="any" aria-pressed="false">Any bright spot</button></div>
+<label class="k" for="thr" style="margin-top:10px">Spot threshold</label>
 <input type="range" id="thr" min="10" max="200" step="1" value="70">
 <label class="k" for="expo">Exposure length</label>
 <input type="range" id="expo" min="0.80" max="0.999" step="0.001" value="0.97">
-<p class="note">Point the camera at the laser dot on a wall. Each frame's red pixels add into a long exposure, so the shape the dot sweeps out is captured even though the camera is far slower than the vibration.</p>
+<p class="note">Bright green lasers often overexpose to a white centre on camera; the Green setting counts that white core too. In a lit room, Any bright spot will also pick up lamps and windows. Point the camera at the laser dot on a wall. Each frame's red pixels add into a long exposure, so the shape the dot sweeps out is captured even though the camera is far slower than the vibration.</p>
 </div>
 
 <div id="motionBox" hidden>
@@ -188,8 +190,10 @@ const PRE=[
  {n:'Tritone',t:[300,424.26]},{n:'Beating',t:[440,443]},{n:'Cluster',t:[523,587,659,698]}];
 const st={view:'plate',src:'mix',K:18,shake:1,field:false,pers:.12,tauMs:0,thr:70,expo:.97,
  tones:[{on:true,f:220,g:.7},{on:true,f:330,g:.6},{on:false,f:440,g:.5},{on:false,f:523,g:.4}]};
-try{const s=JSON.parse(localStorage.getItem('cymlab')||'null');if(s&&Array.isArray(s.tones)&&s.tones.length===4){st.tones=s.tones;st.K=+s.K||18}}catch(e){}
-const save=()=>{try{localStorage.setItem('cymlab',JSON.stringify({tones:st.tones,K:st.K}))}catch(e){}};
+st.laser='red';
+try{const s=JSON.parse(localStorage.getItem('cymlab')||'null');if(s&&Array.isArray(s.tones)&&s.tones.length===4){st.tones=s.tones;st.K=+s.K||18}if(s&&['red','green','blue','any'].includes(s.laser))st.laser=s.laser}catch(e){}
+const save=()=>{try{localStorage.setItem('cymlab',JSON.stringify({tones:st.tones,K:st.K,laser:st.laser}))}catch(e){}};
+const LC={red:[255,59,47],green:[60,255,90],blue:[120,90,255],any:[255,245,225]};
 const status=t=>{$('#status').textContent=t};
 let framed=true;try{framed=window.self!==window.top}catch(e){}
 
@@ -369,7 +373,7 @@ function drawLaser(){
  tau=Math.max(1,Math.min(4000,tau));
  let pk=1e-6;for(let i=0;i<tbuf.length;i++){const v=Math.abs(tbuf[i]);if(v>pk)pk=v}
  const g=W*.42/pk,c=W/2,n=Math.min(tbuf.length-tau,3000);
- cx.globalCompositeOperation='lighter';cx.strokeStyle='rgba(255,59,47,.55)';cx.lineWidth=1.6*dpr;cx.beginPath();
+ cx.globalCompositeOperation='lighter';cx.strokeStyle='rgba('+LC[st.laser].join(',')+',.55)';cx.lineWidth=1.6*dpr;cx.beginPath();
  for(let i=0;i<n;i++){const x=c+tbuf[i]*g,y=c-tbuf[i+tau]*g;i?cx.lineTo(x,y):cx.moveTo(x,y)}
  cx.stroke();cx.globalCompositeOperation='source-over';
 }
@@ -403,17 +407,29 @@ async function startCam(){
 }
 $('#camGo').onclick=startCam;
 $('#camFlip').onclick=()=>{facing=facing==='environment'?'user':'environment';startCam()};
-$('#vfile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}vid.srcObject=null;vid.loop=true;vid.src=URL.createObjectURL(f);vid.play().catch(()=>{});status('Playing '+f.name.slice(0,60)+' on a loop and tracing its red spot.')};
+$('#vfile').onchange=e=>{const f=e.target.files[0];if(!f)return;if(camStream){camStream.getTracks().forEach(t=>t.stop());camStream=null}vid.srcObject=null;vid.loop=true;vid.src=URL.createObjectURL(f);vid.play().catch(()=>{});status('Playing '+f.name.slice(0,60)+' on a loop and tracing its laser spot.')};
 $('#camClr').onclick=()=>{if(acc)acc.fill(0);trail=[]};
-$('#thr').oninput=e=>st.thr=+e.target.value;$('#expo').oninput=e=>st.expo=+e.target.value;
+$('#thr').oninput=e=>st.thr=+e.target.value;
+const paintL=()=>document.querySelectorAll('#lcol button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===st.laser));
+$('#lcol').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.laser=b.dataset.c;paintL();save();if(acc)acc.fill(0);trail=[]});
+paintL();
+// how strongly a pixel looks like the chosen laser, about 0 to 255
+function spot(r,g,b){
+ switch(st.laser){
+  case 'green':{let s=g-(r+b)/2;if(g<120)s=0;if(g>=245&&r>=190&&b>=190)s=Math.max(s,st.thr+25);return s}
+  case 'blue':{let s=b-(r+g)/2;if(b<120)s=0;if(b>=245&&r>=190&&g>=190)s=Math.max(s,st.thr+25);return s}
+  case 'any':return (r+g+b)/3-150;
+  default:return r>120?r-(g+b)/2:0;
+ }
+}$('#expo').oninput=e=>st.expo=+e.target.value;
 function drawCam(now){
  cx.clearRect(0,0,W,W);
  if(!camOn||vid.readyState<2){cx.fillStyle='#9c9ea5';cx.font=(15*dpr)+'px Inter,sans-serif';cx.textAlign='center';cx.fillText('Start the camera or load a laser video',W/2,W/2);cx.textAlign='start';return}
  const pw=pc.width,ph=pc.height;
  if(vid.currentTime!==lastVT||vid.srcObject){lastVT=vid.currentTime;camFrames++;
-  pcx.drawImage(vid,0,0,pw,ph);const d=pcx.getImageData(0,0,pw,ph).data,o=oimg.data;let sx2=0,sy2=0,sw=0;
-  for(let i=0,p=0;i<acc.length;i++,p+=4){const r=d[p],s=r-(d[p+1]+d[p+2])/2;let v=acc[i]*st.expo;if(s>st.thr&&r>120){const w=s/255;if(w>v)v=w;sx2+=(i%pw)*w;sy2+=(i/pw|0)*w;sw+=w}acc[i]=v;
-   o[p]=255;o[p+1]=Math.min(255,v*v*255);o[p+2]=Math.min(255,v*v*180);o[p+3]=Math.min(255,v*400)}
+  pcx.drawImage(vid,0,0,pw,ph);const d=pcx.getImageData(0,0,pw,ph).data,o=oimg.data;const tint=LC[st.laser];let sx2=0,sy2=0,sw=0;
+  for(let i=0,p=0;i<acc.length;i++,p+=4){const s=spot(d[p],d[p+1],d[p+2]);let v=acc[i]*st.expo;if(s>st.thr){const w=s/255;if(w>v)v=w;sx2+=(i%pw)*w;sy2+=(i/pw|0)*w;sw+=w}acc[i]=v;
+   const k=v*v;o[p]=Math.min(255,tint[0]+(255-tint[0])*k);o[p+1]=Math.min(255,tint[1]+(255-tint[1])*k);o[p+2]=Math.min(255,tint[2]+(255-tint[2])*k);o[p+3]=Math.min(255,v*400)}
   ocx.putImageData(oimg,0,0);
   if(sw>0){trail.push([sx2/sw/pw,sy2/sw/ph]);if(trail.length>240)trail.shift()}
  }
